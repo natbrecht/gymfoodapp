@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same family as QuickPush / Tvaroh Terminal / Superidos: open gold ring + a single-stroke gold glyph. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Gold ring (Tvaroh geometry) -->
+    <path
+        android:pathData="M54,27 A27,27 0 1,1 27,54"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="27"
+                android:startY="27"
+                android:endX="81"
+                android:endY="81"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FFFFF3B0" />
+                <item android:offset="0.5" android:color="#FFFFD700" />
+                <item android:offset="1.0" android:color="#FFB8860B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Dumbbell, tilted 45° -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-45">
+        <path
+            android:pathData="M44,54 L64,54 M44,45 L44,63 M64,45 L64,63 M38.5,49.5 L38.5,58.5 M69.5,49.5 L69.5,58.5"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:startX="40"
+                    android:startY="36"
+                    android:endX="68"
+                    android:endY="72"
+                    android:type="linear">
+                    <item android:offset="0.0" android:color="#FFFFF3B0" />
+                    <item android:offset="0.5" android:color="#FFFFD700" />
+                    <item android:offset="1.0" android:color="#FFE6B422" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>
