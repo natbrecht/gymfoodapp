@@ -22,6 +22,8 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -30,8 +32,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nathan.gymfoodapp.data.model.CalorieBudgetStatus
+import com.nathan.gymfoodapp.data.model.DailyMacroBudget
 import com.nathan.gymfoodapp.data.model.Ingredient
 import com.nathan.gymfoodapp.data.model.MixPart
+import com.nathan.gymfoodapp.data.model.ProjectedMacroBudget
+import com.nathan.gymfoodapp.data.model.ProteinBudgetStatus
 import com.nathan.gymfoodapp.data.model.mixTotals
 import com.nathan.gymfoodapp.ui.components.*
 import com.nathan.gymfoodapp.ui.haptics.HapticsHelper
@@ -46,6 +52,7 @@ private const val DEFAULT_INGREDIENT_GRAMS = 100
 internal fun MealBuilderDialog(
     ingredients: List<Ingredient>,
     gramsById: SnapshotStateMap<String, String>,
+    dailyBudget: DailyMacroBudget? = null,
     onSaveIngredient: (Ingredient) -> Unit,
     onDeleteIngredient: (String) -> Unit,
     onUseMix: (List<MixPart>) -> Unit,
@@ -60,22 +67,56 @@ internal fun MealBuilderDialog(
     }
     val totals = parts.mixTotals()
 
-    ObsidianDialogShell(onDismiss = onDismiss, contentPadding = 20.dp, spacing = 12.dp) {
+    ObsidianDialogShell(onDismiss = onDismiss, contentPadding = 18.dp, spacing = 10.dp) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            ObsidianEyebrow(text = "Meal Builder", icon = Icons.Rounded.Science)
-            Text(
-                text = "Mix Ingredients by Weight",
-                fontFamily = OutfitFontFamily,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = InkPrimary,
-                modifier = Modifier.padding(top = 2.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    ObsidianEyebrow(text = "Meal Builder", icon = Icons.Rounded.Science)
+                    Text(
+                        text = "Mix Ingredients by Weight",
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = InkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                ObsidianPillBadge(
+                    text = "Add",
+                    icon = Icons.Rounded.Add,
+                    containerColor = GoldAura,
+                    borderColor = GoldLuminous.copy(alpha = 0.45f),
+                    contentColor = InkGold,
+                    onClick = {
+                        haptics?.subtleClick()
+                        showAddIngredient = true
+                    }
+                )
+            }
             Text(
                 text = "Tap an ingredient to add · type grams · hold to edit",
                 fontFamily = OutfitFontFamily,
                 fontSize = 11.5.sp,
-                color = InkSecondary
+                color = InkSecondary,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+
+        if (dailyBudget != null) {
+            DailyRemainingCard(
+                budget = dailyBudget,
+                projected = dailyBudget.projectedWith(totals),
+                hasMix = parts.isNotEmpty()
             )
         }
 
@@ -95,7 +136,8 @@ internal fun MealBuilderDialog(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 310.dp),
+                    .weight(1f, fill = false)
+                    .heightIn(max = 280.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(ingredients, key = { it.id }) { ingredient ->
@@ -122,23 +164,6 @@ internal fun MealBuilderDialog(
                     )
                 }
             }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
-        ) {
-            ObsidianPillBadge(
-                text = "Add Ingredient",
-                icon = Icons.Rounded.Add,
-                containerColor = GoldAura,
-                borderColor = GoldLuminous.copy(alpha = 0.45f),
-                contentColor = InkGold,
-                onClick = {
-                    haptics?.subtleClick()
-                    showAddIngredient = true
-                }
-            )
         }
 
         val totalShape = RoundedCornerShape(14.dp)
@@ -253,6 +278,236 @@ internal fun MealBuilderDialog(
                 haptics?.heavyDeleteImpact()
             },
             onDismiss = { editingIngredient = null }
+        )
+    }
+}
+
+@Composable
+private fun DailyRemainingCard(
+    budget: DailyMacroBudget,
+    projected: ProjectedMacroBudget,
+    hasMix: Boolean
+) {
+    val shape = RoundedCornerShape(14.dp)
+    val allHit = projected.calorieStatus == CalorieBudgetStatus.IN_ZONE &&
+        (projected.proteinStatus == ProteinBudgetStatus.GOAL_MET || projected.proteinStatus == ProteinBudgetStatus.NO_GOAL)
+    val borderColor = when {
+        projected.calorieStatus == CalorieBudgetStatus.OVER_MAX -> StatusCrimson.copy(alpha = 0.55f)
+        allHit -> StatusEmerald.copy(alpha = 0.55f)
+        else -> ObsidianHairline
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(ObsidianBase)
+            .border(BorderStroke(0.9.dp, borderColor), shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${budget.dayLabel.uppercase()} REMAINING",
+                style = TextStyle(
+                    fontFamily = OutfitFontFamily,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = InkMuted
+                )
+            )
+            Text(
+                text = if (hasMix) "after this mix" else "logged so far",
+                fontFamily = OutfitFontFamily,
+                fontSize = 10.5.sp,
+                fontWeight = if (hasMix) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (hasMix) InkGold else InkMuted
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val (calLabel, calValue, calSub, calAccent, calBrush, calProgress) = when (projected.calorieStatus) {
+                CalorieBudgetStatus.UNDER_GOAL -> MacroMetricDisplay(
+                    label = "CALORIES LEFT",
+                    value = "${formatIntFast(projected.caloriesRemainingToGoal)} kcal",
+                    subtext = "${formatIntFast(projected.projectedCalories)} / ${formatIntFast(budget.calorieGoal)}",
+                    accent = InkGold,
+                    brush = GoldProgressBrush,
+                    progress = projected.projectedCalories.toFloat() / budget.calorieGoal.coerceAtLeast(1)
+                )
+                CalorieBudgetStatus.IN_ZONE -> {
+                    val exact = projected.caloriesOverGoal == 0
+                    val maxCap = budget.effectiveCalorieMax
+                    MacroMetricDisplay(
+                        label = if (exact) "CALORIES HIT" else "IN CAL ZONE",
+                        value = if (exact) "0 kcal left" else "+${formatIntFast(projected.caloriesOverGoal)} kcal",
+                        subtext = if (maxCap > budget.calorieGoal) {
+                            "${formatIntFast(projected.caloriesBufferToMax)} to max"
+                        } else {
+                            "${formatIntFast(projected.projectedCalories)} / ${formatIntFast(budget.calorieGoal)}"
+                        },
+                        accent = StatusEmerald,
+                        brush = EmeraldBarBrush,
+                        progress = 1f
+                    )
+                }
+                CalorieBudgetStatus.OVER_MAX -> MacroMetricDisplay(
+                    label = "OVER MAX",
+                    value = "+${formatIntFast(projected.caloriesOverMax)} kcal",
+                    subtext = "${formatIntFast(projected.projectedCalories)} / ${formatIntFast(budget.effectiveCalorieMax)} max",
+                    accent = StatusCrimson,
+                    brush = CrimsonBarBrush,
+                    progress = 1f
+                )
+                CalorieBudgetStatus.NO_GOAL -> MacroMetricDisplay(
+                    label = "DAY CALORIES",
+                    value = "${formatIntFast(projected.projectedCalories)} kcal",
+                    subtext = "No goal set",
+                    accent = InkPrimary,
+                    brush = null,
+                    progress = 0f
+                )
+            }
+
+            val (protLabel, protValue, protSub, protAccent, protBrush, protProgress) = when (projected.proteinStatus) {
+                ProteinBudgetStatus.UNDER_GOAL -> MacroMetricDisplay(
+                    label = "PROTEIN LEFT",
+                    value = "${formatIntFast(projected.proteinRemainingToGoal)}g",
+                    subtext = "${formatIntFast(projected.projectedProtein)} / ${formatIntFast(budget.proteinGoal)}g",
+                    accent = InkGold,
+                    brush = GoldProgressBrush,
+                    progress = projected.projectedProtein.toFloat() / budget.proteinGoal.coerceAtLeast(1)
+                )
+                ProteinBudgetStatus.GOAL_MET -> {
+                    val exact = projected.proteinOverGoal == 0
+                    MacroMetricDisplay(
+                        label = "PROTEIN HIT",
+                        value = if (exact) "0g left" else "+${formatIntFast(projected.proteinOverGoal)}g",
+                        subtext = "${formatIntFast(projected.projectedProtein)} / ${formatIntFast(budget.proteinGoal)}g",
+                        accent = StatusEmerald,
+                        brush = EmeraldBarBrush,
+                        progress = 1f
+                    )
+                }
+                ProteinBudgetStatus.NO_GOAL -> MacroMetricDisplay(
+                    label = "DAY PROTEIN",
+                    value = "${formatIntFast(projected.projectedProtein)}g",
+                    subtext = "No goal set",
+                    accent = InkPrimary,
+                    brush = null,
+                    progress = 0f
+                )
+            }
+
+            RemainingMacroColumn(
+                label = calLabel,
+                value = calValue,
+                subtext = calSub,
+                accentColor = calAccent,
+                labelColor = if (projected.calorieStatus == CalorieBudgetStatus.UNDER_GOAL || projected.calorieStatus == CalorieBudgetStatus.NO_GOAL) InkMuted else calAccent,
+                subtextColor = if (projected.calorieStatus == CalorieBudgetStatus.OVER_MAX) StatusCrimson.copy(alpha = 0.85f) else InkSecondary,
+                barBrush = calBrush,
+                progress = calProgress,
+                modifier = Modifier.weight(1f)
+            )
+
+            Box(
+                modifier = Modifier
+                    .width(0.8.dp)
+                    .height(44.dp)
+                    .background(ObsidianHairlineSoft)
+            )
+
+            RemainingMacroColumn(
+                label = protLabel,
+                value = protValue,
+                subtext = protSub,
+                accentColor = protAccent,
+                labelColor = if (projected.proteinStatus == ProteinBudgetStatus.GOAL_MET) StatusEmerald else InkMuted,
+                subtextColor = InkSecondary,
+                barBrush = protBrush,
+                progress = protProgress,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+private data class MacroMetricDisplay(
+    val label: String,
+    val value: String,
+    val subtext: String,
+    val accent: Color,
+    val brush: Brush?,
+    val progress: Float
+)
+
+@Composable
+private fun RemainingMacroColumn(
+    label: String,
+    value: String,
+    subtext: String,
+    accentColor: Color,
+    labelColor: Color,
+    subtextColor: Color,
+    barBrush: Brush?,
+    progress: Float,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(
+            text = label,
+            fontFamily = OutfitFontFamily,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            style = TextStyle(
+                fontFamily = OutfitFontFamily,
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = accentColor,
+                fontFeatureSettings = TABULAR_NUMS
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (barBrush != null) {
+            ObsidianLinearGauge(
+                progress = progress,
+                height = 4.dp,
+                fillBrush = barBrush,
+                trackColor = ObsidianSurfaceHigh,
+                animate = true
+            )
+        }
+        Text(
+            text = subtext,
+            style = TextStyle(
+                fontFamily = OutfitFontFamily,
+                fontSize = 10.5.sp,
+                color = subtextColor,
+                fontFeatureSettings = TABULAR_NUMS
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

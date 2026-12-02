@@ -25,9 +25,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nathan.gymfoodapp.data.model.DailyMacroBudget
 import com.nathan.gymfoodapp.data.model.FoodItem
 import com.nathan.gymfoodapp.data.model.FoodLogEntry
 import com.nathan.gymfoodapp.data.model.Ingredient
+import com.nathan.gymfoodapp.data.model.NutritionDayLog
 import com.nathan.gymfoodapp.data.model.mixName
 import com.nathan.gymfoodapp.data.model.mixTotals
 import com.nathan.gymfoodapp.ui.components.*
@@ -49,6 +51,10 @@ fun AddFoodScreen(
     initialDateIso: String? = null,
     savedFoods: List<FoodItem> = emptyList(),
     ingredients: List<Ingredient> = emptyList(),
+    nutritionDays: List<NutritionDayLog> = emptyList(),
+    calorieGoal: Int = 0,
+    calorieMaxThreshold: Int = 0,
+    proteinGoal: Int = 0,
     onSaveIngredient: (Ingredient) -> Unit = {},
     onDeleteIngredient: (String) -> Unit = {},
     onRememberIngredientGrams: (Map<String, Int>) -> Unit = {},
@@ -516,9 +522,34 @@ fun AddFoodScreen(
     }
 
     if (showMealBuilder) {
+        val dailyBudget = remember(
+            selectedDateIso,
+            selectedDate,
+            nutritionDays,
+            calorieGoal,
+            calorieMaxThreshold,
+            proteinGoal
+        ) {
+            val today = LocalDate.now()
+            val dayLabel = when (selectedDate) {
+                today -> "Today"
+                today.minusDays(1) -> "Yesterday"
+                else -> shortDateLabel(selectedDate)
+            }
+            val dayLog = nutritionDays.find { it.dateIso == selectedDateIso }
+            DailyMacroBudget(
+                dayLabel = dayLabel,
+                loggedCalories = dayLog?.totalCalories ?: 0,
+                loggedProtein = dayLog?.totalProtein ?: 0,
+                calorieGoal = calorieGoal,
+                calorieMaxThreshold = calorieMaxThreshold,
+                proteinGoal = proteinGoal
+            )
+        }
         MealBuilderDialog(
             ingredients = ingredients,
             gramsById = builderGrams,
+            dailyBudget = dailyBudget,
             onSaveIngredient = onSaveIngredient,
             onDeleteIngredient = onDeleteIngredient,
             onUseMix = { parts ->

@@ -57,6 +57,64 @@ fun List<MixPart>.mixTotals(): MixTotals = MixTotals(
 /** Default meal name for a mix, e.g. "Quark 250g + Protein powder 30g". */
 fun List<MixPart>.mixName(): String = joinToString(" + ") { "${it.ingredient.name.trim()} ${it.grams}g" }
 
+enum class CalorieBudgetStatus { NO_GOAL, UNDER_GOAL, IN_ZONE, OVER_MAX }
+
+enum class ProteinBudgetStatus { NO_GOAL, UNDER_GOAL, GOAL_MET }
+
+/** Goals and already-logged totals for the day a meal is being built for. */
+data class DailyMacroBudget(
+    val dayLabel: String,
+    val loggedCalories: Int,
+    val loggedProtein: Int,
+    val calorieGoal: Int,
+    val calorieMaxThreshold: Int,
+    val proteinGoal: Int
+) {
+    val effectiveCalorieMax: Int get() = calorieMaxThreshold.coerceAtLeast(calorieGoal)
+
+    fun projectedWith(mix: MixTotals): ProjectedMacroBudget {
+        val totalCal = loggedCalories + mix.calories
+        val totalProt = loggedProtein + mix.protein
+        val maxCap = effectiveCalorieMax
+        val calStatus = when {
+            calorieGoal <= 0 -> CalorieBudgetStatus.NO_GOAL
+            totalCal > maxCap -> CalorieBudgetStatus.OVER_MAX
+            totalCal >= calorieGoal -> CalorieBudgetStatus.IN_ZONE
+            else -> CalorieBudgetStatus.UNDER_GOAL
+        }
+        val protStatus = when {
+            proteinGoal <= 0 -> ProteinBudgetStatus.NO_GOAL
+            totalProt >= proteinGoal -> ProteinBudgetStatus.GOAL_MET
+            else -> ProteinBudgetStatus.UNDER_GOAL
+        }
+        return ProjectedMacroBudget(
+            projectedCalories = totalCal,
+            projectedProtein = totalProt,
+            caloriesRemainingToGoal = (calorieGoal - totalCal).coerceAtLeast(0),
+            caloriesOverGoal = (totalCal - calorieGoal).coerceAtLeast(0),
+            caloriesBufferToMax = (maxCap - totalCal).coerceAtLeast(0),
+            caloriesOverMax = (totalCal - maxCap).coerceAtLeast(0),
+            proteinRemainingToGoal = (proteinGoal - totalProt).coerceAtLeast(0),
+            proteinOverGoal = (totalProt - proteinGoal).coerceAtLeast(0),
+            calorieStatus = calStatus,
+            proteinStatus = protStatus
+        )
+    }
+}
+
+data class ProjectedMacroBudget(
+    val projectedCalories: Int,
+    val projectedProtein: Int,
+    val caloriesRemainingToGoal: Int,
+    val caloriesOverGoal: Int,
+    val caloriesBufferToMax: Int,
+    val caloriesOverMax: Int,
+    val proteinRemainingToGoal: Int,
+    val proteinOverGoal: Int,
+    val calorieStatus: CalorieBudgetStatus,
+    val proteinStatus: ProteinBudgetStatus
+)
+
 @Serializable
 data class BodyweightEntry(
     val dateIso: String,
